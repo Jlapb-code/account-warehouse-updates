@@ -18,7 +18,7 @@ jobs:
           installer=Account-Warehouse-Setup-0.10.0.exe
           cat installer-part-* > "$installer"
           sha256sum -c SHA256SUMS
-          rg -Fx 'version: 0.10.0' latest.yml
+          test "$(head -n 1 latest.yml)" = 'version: 0.10.0'
           test "$(gh release view v0.10.0 --json isDraft --jq .isDraft)" = true
           gh release upload v0.10.0 "$installer" "$installer.blockmap" latest.yml --clobber
           test "$(gh release view v0.10.0 --json assets --jq '.assets | length')" = 3
