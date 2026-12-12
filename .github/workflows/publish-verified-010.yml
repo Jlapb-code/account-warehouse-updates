@@ -1,0 +1,32 @@
+name: Опубликовать проверенный выпуск 0.10.0
+on:
+  push:
+    branches: [release-staging/warehouse-010]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверить файлы и опубликовать выпуск
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: release-payload
+        run: |
+          set -euo pipefail
+          installer=Account-Warehouse-Setup-0.10.0.exe
+          cat installer-part-* > "$installer"
+          sha256sum -c SHA256SUMS
+          rg -Fx 'version: 0.10.0' latest.yml
+          test "$(gh release view v0.10.0 --json isDraft --jq .isDraft)" = true
+          gh release upload v0.10.0 "$installer" "$installer.blockmap" latest.yml --clobber
+          test "$(gh release view v0.10.0 --json assets --jq '.assets | length')" = 3
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "v0.10.0" and .draft) | .id')
+          test -n "$release_id"
+          for asset in "$installer" "$installer.blockmap" latest.yml; do
+            expected=$(sha256sum "$asset" | cut -d ' ' -f 1)
+            actual=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" | jq -r --arg asset "$asset" '.[] | select(.name == $asset and .state == "uploaded") | .digest')
+            test "$actual" = "sha256:$expected"
+          done
+          gh release edit v0.10.0 --draft=false --latest
